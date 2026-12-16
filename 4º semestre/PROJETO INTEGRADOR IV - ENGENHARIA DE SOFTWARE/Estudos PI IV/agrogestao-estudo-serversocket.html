@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgroGestão · Estudo técnico do ServerSocket</title>
+<style>
+:root{--ink:#182720;--green:#184b39;--dim:#46594f;--line:#c9d7ce;--wash:#edf4ee;--paper:#fff;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9efeb;color:var(--ink);font:15px/1.53 system-ui,sans-serif}
+main{padding:18px 16px 36px}
+.sheet{width:min(100%,210mm);min-height:297mm;margin:0 auto 20px;padding:14mm 16mm 12mm;background:var(--paper);display:flex;flex-direction:column}
+.utility{width:min(calc(100% - 32px),210mm);margin:18px auto 0;display:flex;justify-content:space-between;align-items:center;gap:14px}
+.utility a{color:var(--green);font-size:13px}.utility button{font:inherit;background:var(--green);color:white;border:0;border-radius:5px;padding:8px 15px;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid #4b7763;outline-offset:3px}
+.mast,.folio{display:flex;justify-content:space-between;gap:12px;color:var(--dim);font-size:11px;letter-spacing:.055em}
+.mast{padding-bottom:9px;border-bottom:1px solid var(--line);margin-bottom:20px}.mast strong{color:var(--green);letter-spacing:.14em;text-transform:uppercase}
+.folio{border-top:1px solid var(--line);padding-top:8px;margin-top:auto}.folio span:first-child{letter-spacing:0}
+h1,h2{color:var(--green);font-family:var(--serif);font-weight:normal;line-height:1.06;margin:0 0 12px}
+h1{font-size:clamp(37px,7vw,63px);letter-spacing:-.042em}
+h2{font-size:37px;letter-spacing:-.03em}
+h3{font-size:15px;color:var(--green);margin:0 0 4px}
+p{margin:0 0 10px}
+.kicker{color:var(--green);font-size:11px;letter-spacing:.16em;font-weight:750;text-transform:uppercase;margin:0 0 9px}
+.lead{font-size:17px;color:var(--dim);margin-bottom:18px}
+.identity{border-block:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:8px 18px;padding:13px 0;margin:19px 0 21px}
+.identity span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:var(--dim);font-weight:750}
+.flow{margin:15px 0 14px;padding:16px;background:var(--wash);border:1px solid var(--line)}
+.flowline{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:7px;align-items:center;text-align:center}
+.flowline strong,.flowbranch strong{display:block;color:var(--green)}
+.flowline small,.flowbranch small{display:block;color:var(--dim);font-size:11px}
+.arrow{color:var(--green);font-size:19px;line-height:1}.arrow small{font-weight:650}
+.flowbranch{text-align:center;margin-top:7px}.flowbranch .arrow{display:block;margin-bottom:3px}
+.callout{border-left:3px solid var(--green);background:var(--wash);padding:10px 13px;margin:10px 0 14px}
+.callout p:last-child,.unit p:last-child,.qa p:last-child{margin-bottom:0}
+.units{display:grid;gap:9px;margin:0 0 14px}
+.features{gap:13px}.features .unit{padding-bottom:12px}
+.unit{padding:0 0 8px;border-bottom:1px solid var(--line);break-inside:avoid}
+.unit:last-child{border-bottom:0;padding-bottom:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px 18px;margin:0 0 12px}
+.grid>div{break-inside:avoid}
+.source{color:var(--dim);font-size:11px;margin:1px 0 13px;overflow-wrap:anywhere}
+code{font: .9em ui-monospace,"Liberation Mono",monospace;color:#173e30;overflow-wrap:anywhere}
+pre{background:var(--wash);border:1px solid var(--line);padding:9px 12px;margin:6px 0 10px;white-space:pre-wrap;line-height:1.45;font-size:13px;break-inside:avoid}
+ol,ul{margin:4px 0 11px;padding-left:21px}li+li{margin-top:4px}
+ol li::marker{color:var(--green);font-weight:700}
+.index{display:grid;grid-template-columns:1fr 1fr;gap:5px 15px;margin:0 0 13px;padding:0;list-style:none}.index li+li{margin:0}
+.index a{color:var(--green);text-underline-offset:3px}
+.qa{border-bottom:1px solid var(--line);padding:0 0 9px;margin:0 0 9px;break-inside:avoid}
+.qa:last-child{border:0}
+@media(max-width:580px){.sheet{min-height:auto;padding:22px 17px}.grid,.index{grid-template-columns:1fr}.flow{padding:10px 6px}.flowline{gap:3px;font-size:12px}.flowline small{font-size:9px}h2{font-size:31px}.folio{margin-top:12px}}
+@page{size:A4;margin:13mm 15mm 12mm}
+@media print{
+  body{background:white;font-size:10.5pt;line-height:1.43}
+  main{padding:0}.utility{display:none}
+  .sheet{width:auto;min-height:271mm;padding:0;margin:0;break-after:page}
+  .sheet:last-child{break-after:auto}
+  .folio{margin-top:auto}
+  .mast,.folio{font-size:8pt}
+  h1{font-size:47pt}h2{font-size:29pt}
+  .lead{font-size:12pt}
+  #talhao pre{margin:4px 0 7px;padding:7px 10px}
+  #talhao p{margin-bottom:7px}
+  .sheet,pre,.callout,.flow{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<nav class="utility" aria-label="Controles do documento">
+  <a href="#roteiro">Ir ao sumário</a>
+  <button type="button" onclick="window.print()">Imprimir</button>
+</nav>
+<main>
+<section class="sheet" id="arquitetura" aria-labelledby="titulo">
+  <header class="mast"><strong>AgroGestão</strong><span>Pontifícia Universidade Católica de Campinas</span></header>
+  <p class="kicker">Engenharia de Software · Projeto Integrador IV</p>
+  <h1 id="titulo">Servidor de algoritmos do AgroGestão</h1>
+  <p class="lead">Estudo técnico do módulo <code>backend/serversocket</code></p>
+  <div class="identity"><div><span>Discente</span><strong>Pedro Henrique Contardi Soler</strong></div><div><span>RA</span><strong>25005592</strong></div></div>
+
+  <h3>O papel do ServerSocket</h3>
+  <p>O AgroGestão organiza operações de propriedades rurais, como manejo de talhões, controle de insumos e acompanhamento de safras. O servidor de algoritmos executa validações e cálculos em Java a partir dos dados que recebe da API. Cada operação termina com uma resposta que a API usa para decidir os passos seguintes.</p>
+
+  <figure class="flow" aria-label="O navegador se comunica com a API por HTTP. A API acessa o MongoDB e troca objetos Java com o ServerSocket por TCP.">
+    <div class="flowline">
+      <div><strong>Navegador</strong><small>Formulários e telas</small></div>
+      <div class="arrow">↔<small>HTTP</small></div>
+      <div><strong>API Java</strong><small>Rotas e acesso</small></div>
+      <div class="arrow">↔<small>Driver</small></div>
+      <div><strong>MongoDB</strong><small>Dados persistidos</small></div>
+    </div>
+    <div class="flowbranch"><span class="arrow">↕</span><strong>ServerSocket Java</strong><small>Objetos serializados sobre TCP · porta padrão 3000</small></div>
+  </figure>
+  <p>A API autentica, aplica o escopo da propriedade, consulta ou grava dados e monta a resposta HTTP. O servidor TCP opera sobre os valores do <code>Pedido</code>. Por exemplo, ele pode validar o formato de um e-mail. A unicidade do endereço depende dos dados consultados pelo repositório da API.</p>
+
+  <h3 id="roteiro">Sumário</h3>
+  <ul class="index">
+    <li><a href="#conexao">02 · Ciclo de uma conexão</a></li>
+    <li><a href="#protocolo">03 · Protocolo e transmissão</a></li>
+    <li><a href="#algoritmos">04 · Conta, talhões e ping</a></li>
+    <li><a href="#operacoes">05 · Geometria, estoque e safra</a></li>
+    <li><a href="#manutencao">06 · Manutenção</a></li>
+    <li><a href="#fluxos">07 · Cadastro e estoque na prática</a></li>
+    <li><a href="#talhao">08 · Um pedido de talhão, passo a passo</a></li>
+    <li><a href="#anotacoes">09 · Conceitos de Java e MongoDB</a></li>
+    <li><a href="#revisao">10 · Revisão e testes</a></li>
+  </ul>
+  <footer class="folio"><span>Pedro Henrique Contardi Soler · RA 25005592</span><span>01 / 10</span></footer>
+</section>
+
+<section class="sheet" id="conexao" aria-labelledby="t-conexao">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-conexao">Ciclo de uma conexão</h2>
+  <p class="lead">Da abertura da porta à devolução da vaga.</p>
+  <div class="units">
+    <div class="unit">
+      <h3>Servidor.java · inicialização e encerramento</h3>
+      <p>O <code>main</code> resolve endereço e porta. O padrão é <code>127.0.0.1:3000</code>. <code>SERVIDOR_HOST</code> e <code>SERVIDOR_PORT</code> podem alterar esses valores, e o argumento de linha de comando tem prioridade para a porta. O construtor cria o <code>java.net.ServerSocket</code>, que fica escutando, e inicia a <code>AceitadoraDeConexao</code>.</p>
+      <p>O comando <code>desativar</code> fecha o socket de escuta, espera a aceitadora terminar e pede o encerramento das conexões ativas. O valor <code>50</code> passado ao construtor do socket é a capacidade solicitada para a fila de conexões pendentes. O limite de clientes atendidos é aplicado em outro ponto.</p>
+    </div>
+    <div class="unit">
+      <h3>AceitadoraDeConexao.java · admissão de clientes</h3>
+      <p><code>accept()</code> espera uma conexão e devolve um <code>Socket</code> para aquele cliente. A aceitadora tenta obter uma licença com <code>Semaphore.tryAcquire()</code> (100 vagas na execução padrão). Havendo vaga, registra a supervisora em um <code>HashSet</code> protegido por <code>synchronized</code> e chama <code>start()</code>. Sem vaga, tenta enviar <code>SERVIDOR_LOTADO</code> após a troca de cabeçalhos, com limite de leitura de 500 ms nessa etapa.</p>
+      <p><code>terminou()</code> remove a supervisora e devolve a licença. No desligamento, a aceitadora copia o conjunto para um <code>ArrayList</code> sob a trava, percorre a cópia e depois chama <code>join(15000)</code> em cada thread.</p>
+    </div>
+    <div class="unit">
+      <h3>SupervisoraDeConexao.java · uma thread por conexão</h3>
+      <p>Usa 10 s de limite de leitura para o cabeçalho, monta o <code>Parceiro</code>, configura 5 min de leitura ociosa na execução padrão e envia as boas-vindas. No laço, lê um comunicado, trata pedidos de saída e encaminha cada <code>Pedido</code> ao <code>Atendente</code>. Envia a resposta e registra a operação. EOF, timeout ou falha levam ao fechamento e ao aviso à aceitadora no <code>finally</code>.</p>
+      <p>Uma trava protege o trecho de cálculo e envio em relação ao desligamento, que tenta avisar o cliente com <code>ComunicadoDeDesligamento</code>. Os campos <code>volatile</code> tornam visíveis à outra thread as mudanças nas referências e nos indicadores de fechamento.</p>
+    </div>
+    <div class="unit">
+      <h3>Atendente.java · despacho por tipo de pedido</h3>
+      <p><code>atender()</code> usa <code>instanceof</code> para escolher o algoritmo e devolver uma <code>Resposta</code>. Também responde ao ping. Um tipo desconhecido produz <code>PEDIDO_DESCONHECIDO</code>. Uma exceção inesperada é registrada no servidor e vira <code>ERRO_INTERNO</code>.</p>
+    </div>
+  </div>
+  <div class="callout"><p><strong>O trecho que liga rede e regra.</strong> Depois de ler e conferir o tipo do comunicado, a supervisora executa <code>Resposta resposta = Atendente.atender(pedido)</code> e envia o objeto com <code>parceiro.receba(resposta)</code>. </p></div>
+  <p class="source">Código de referência · <code>backend/serversocket/src/{Servidor,AceitadoraDeConexao,SupervisoraDeConexao,Atendente}.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>02 / 10</span></footer>
+</section>
+
+<section class="sheet" id="protocolo" aria-labelledby="t-protocolo">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-protocolo">Protocolo e transmissão</h2>
+  <p class="lead">Como API e servidor interpretam os mesmos bytes.</p>
+  <ol>
+    <li><strong>Cabeçalhos.</strong> Nos dois lados, <code>Parceiro</code> cria o <code>ObjectOutputStream</code> e executa <code>flush()</code> antes de construir o <code>ObjectInputStream</code>, cujo construtor lê o cabeçalho da outra ponta. Essa ordem evita que ambos comecem esperando uma leitura.</li>
+    <li><strong>Boas-vindas.</strong> <code>ComunicadoDeBoasVindas</code> carrega a versão <code>1.0</code>, declarada em <code>Protocolo</code>. <code>Cliente</code> verifica o tipo da primeira mensagem e trata a recusa da conexão.</li>
+    <li><strong>Pedido e resposta.</strong> <code>Comunicado</code> é a base serializável. <code>Pedido</code> gera um identificador com <code>AtomicLong</code> e <code>Resposta</code> leva o <code>idDoPedido</code>. <code>Cliente.chamar()</code> espera o identificador correspondente ou um erro de conexão com id <code>0</code>. O <code>serialVersionUID</code> participa da verificação de compatibilidade das classes Java. O script de compilação da API usa os fontes de <code>protocolo/</code> do próprio servidor.</li>
+    <li><strong>Saída.</strong> <code>Cliente.fechar()</code> tenta enviar <code>PedidoParaSair</code> e fecha o socket. A saída dispensa resposta. Se o servidor avisar que está desligando, a chamada em espera recebe uma exceção.</li>
+  </ol>
+  <div class="grid">
+    <div>
+      <h3>Envio, leitura e latência</h3>
+      <p>Os nomes seguem o ponto de vista do parceiro. <code>receba()</code> escreve com <code>writeObject()</code>, faz <code>flush()</code> e chama <code>reset()</code> para limpar referências já serializadas. O método sincronizado mantém as escritas de resposta e desligamento em sequência. <code>envie()</code> lê com <code>readObject()</code>, devolve <code>null</code> no EOF e exige um <code>Comunicado</code>.</p>
+      <p><code>flush()</code> encaminha bytes pendentes ao fluxo subjacente. <code>setTcpNoDelay(true)</code> desativa Nagle para reduzir a espera de pequenos envios no TCP. A entrega ainda depende da rede.</p>
+    </div>
+    <div>
+      <h3>Limites de desserialização</h3>
+      <p><code>FiltroDeClasses</code> usa <code>ObjectInputFilter</code>. Retorna <code>REJECTED</code> acima de 100.000 no comprimento de array reportado ou de 20 níveis de profundidade. Aceita arrays dentro do limite, classes de <code>protocolo.*</code> e classes específicas do JDK, como <code>ArrayList</code> e <code>LinkedHashMap</code>. Sem classe informada, retorna <code>UNDECIDED</code>.</p>
+      <p><code>LimiteDeLeitura</code> soma os bytes recebidos desde a abertura do fluxo. O teto é de <strong>1 MiB acumulado por conexão de leitura</strong>, inclusive com vários pedidos na mesma conversa.</p>
+    </div>
+  </div>
+  <div class="callout"><p><strong>Tratamento de protocolo.</strong> Uma classe rejeitada ou um objeto fora da hierarquia de <code>Comunicado</code> leva à tentativa de envio de <code>COMUNICADO_PROIBIDO</code>. Um comunicado indevido na posição de pedido recebe <code>COMUNICADO_INESPERADO</code>. Em ambos os casos, a supervisora encerra a conexão.</p></div>
+  <p class="source">Código de referência · <code>backend/serversocket/src/protocolo/</code> e <code>backend/api/compilar.sh</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>03 / 10</span></footer>
+</section>
+
+<section class="sheet" id="algoritmos" aria-labelledby="t-algoritmos">
+  <header class="mast"><strong>AgroGestão</strong><span>Operações do ServerSocket</span></header>
+  <h2 id="t-algoritmos">Conta, talhões e ping</h2>
+  <p class="lead">As operações são identificadas pela classe do pedido. O <code>Atendente</code> usa esse tipo para escolher qual regra executar.</p>
+  <div class="units features">
+    <div class="unit">
+      <h3>Cadastro de conta · <code>PedidoDeValidacaoDeCadastro</code></h3>
+      <p><code>ValidadorDeConta.validarCadastro()</code> recebe os dados pessoais, a primeira propriedade, a senha com confirmação e o aceite dos termos. Exige o telefone no formato <code>(DD) 9XXXX-XXXX</code> e normaliza o e-mail para minúsculas. Devolve <code>RespostaDeValidacao</code> com os erros por campo ou os dados normalizados. <code>AuthHandler</code> usa esses dados para preparar o cadastro.</p>
+    </div>
+    <div class="unit">
+      <h3>Validação de nova senha · <code>PedidoDeValidacaoDeSenha</code></h3>
+      <p><code>ValidadorDeConta.validarSenha()</code> verifica a senha e a confirmação. A regra compartilhada exige de 8 a 128 caracteres, com maiúscula, número e símbolo. A <code>RespostaDeValidacao</code> informa se a validação passou e mantém o mapa de valores normalizados vazio. Nos fluxos de redefinição e alteração de senha, a API usa o valor original para gerar o hash.</p>
+    </div>
+    <div class="unit">
+      <h3>Cadastro e edição de talhão · <code>PedidoDeValidacaoDeTalhao</code></h3>
+      <p><code>ValidadorDeTalhao.validar()</code> recebe nome, cultura, safra, hectares e status. Verifica o período <code>AAAA/AA</code>, exige área positiva de até 1.000.000 ha e aplica padrões para safra ausente e status vazio. A <code>RespostaDeValidacao</code> contém campos prontos para o <code>TalhoesHandler</code>, como o nome normalizado usado na verificação de duplicidade.</p>
+    </div>
+    <div class="unit">
+      <h3>Resumo da propriedade · <code>PedidoDeResumoDeTalhoes</code></h3>
+      <p>No <code>GET /api/talhoes/resumo</code>, a API consulta os talhões da propriedade ativa e envia apenas a área e o status de cada item. <code>CalculadoraDeTalhoes.resumir()</code> soma hectares e conta o total de talhões e os de status <em>Ativo</em>. Em <code>RespostaDeResumoDeTalhoes</code>, dois talhões de 10 e 5 ha, com um ativo, resultam em 15 ha, 2 talhões e 1 ativo.</p>
+    </div>
+    <div class="unit">
+      <h3>Ping do protocolo · <code>PedidoDePing</code></h3>
+      <p>O <code>Atendente</code> devolve <code>RespostaDePing</code> com o id do pedido e a versão <code>1.0</code>. O ping verifica se cliente e servidor completam a troca de mensagens TCP. Ele é exercitado na suíte de integração do módulo.</p>
+    </div>
+  </div>
+  <p class="source">Código de referência · <code>Atendente.java</code>, <code>algoritmos/{conta,comum,talhao}/</code>, <code>protocolo/mensagens/</code> e <code>ProtocoloTest.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>04 / 10</span></footer>
+</section>
+
+<section class="sheet" id="operacoes" aria-labelledby="t-operacoes">
+  <header class="mast"><strong>AgroGestão</strong><span>Operações do ServerSocket</span></header>
+  <h2 id="t-operacoes">Geometria, estoque e safra</h2>
+  <p class="lead">As operações recebem coordenadas, saldos ou registros reunidos pela API e devolvem resultados para a tela ou para a etapa de gravação.</p>
+  <div class="units features">
+    <div class="unit">
+      <h3>Localização do talhão · <code>PedidoDeValidacaoDeLocalizacao</code></h3>
+      <p><code>GeometriaDeTalhao.validarLocalizacao()</code> recebe o tipo de geometria e as coordenadas. Um ponto exige um único par de latitude e longitude. Um polígono exige de 3 a 50 vértices após remover o fechamento repetido, lados sem cruzamentos e pelo menos 1 m² de área. O handler de georreferenciamento recebe, em <code>RespostaDeValidacao</code>, coordenadas arredondadas a seis casas, centro e área em hectares para polígonos.</p>
+    </div>
+    <div class="unit">
+      <h3>Posição da ocorrência · <code>PedidoDePontoNoTalhao</code></h3>
+      <p><code>GeometriaDeTalhao.pontoNoTalhao()</code> recebe o ponto da ocorrência e os vértices do polígono. Um ponto na borda conta como interno. Um ponto externo gera erro no campo <code>localizacao</code> da <code>RespostaDeValidacao</code>. A API usa a regra ao salvar a posição de uma ocorrência e ao conferir ocorrências existentes quando o polígono do talhão muda.</p>
+    </div>
+    <div class="unit">
+      <h3>Enquadramento do mapa · <code>PedidoDeGeometriaDoMapa</code></h3>
+      <p><code>GeometriaDeTalhao.geometriaDoMapa()</code> recebe as geometrias dos talhões localizados. A <code>RespostaDeGeometriaDoMapa</code> contém o centro de cada talhão, as áreas dos polígonos e os valores mínimos e máximos de latitude e longitude para enquadrar o mapa. Uma lista vazia produz limites nulos. A API combina esses resultados com os dados dos talhões.</p>
+    </div>
+    <div class="unit">
+      <h3>Movimentação de insumo · <code>PedidoDeMovimentacaoDeEstoque</code></h3>
+      <p><code>CalculadoraDeEstoque.movimentar()</code> recebe saldo, custo médio e dados do movimento. Entrada soma unidades e recalcula a média quando há preço de compra. Saída reduz o saldo, e ajuste define um novo saldo e exige justificativa. <code>EstoqueHandler</code> usa a <code>RespostaDeMovimentacaoDeEstoque</code> para prosseguir, apontar dados inválidos ou indicar saldo insuficiente.</p>
+    </div>
+    <div class="unit">
+      <h3>Relatório da safra · <code>PedidoDeRelatorioDeSafra</code></h3>
+      <p><code>ConsolidadorDeSafra.consolidar()</code> recebe período, talhões vinculados e registros de atividades, ocorrências e custos. Filtra os registros conforme as regras de vínculo e data, registra pendências com motivo e soma os custos em centavos. A API usa a <code>RespostaDeRelatorioDeSafra</code> para apresentar áreas, registros, contagens e total no relatório da safra.</p>
+    </div>
+  </div>
+  <p class="source">Código de referência · <code>algoritmos/{geo,estoque,safra}/</code>, <code>AlgoritmosDeGeo.java</code>, <code>EstoqueHandler.java</code> e <code>RelatorioSafra.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>05 / 10</span></footer>
+</section>
+
+<section class="sheet" id="manutencao" aria-labelledby="t-manutencao">
+  <header class="mast"><strong>AgroGestão</strong><span>Operações do ServerSocket</span></header>
+  <h2 id="t-manutencao">Manutenção</h2>
+  <p class="lead">O módulo valida cadastros e intervenções, classifica os compromissos da agenda e calcula a próxima data de uma preventiva recorrente.</p>
+  <div class="units features">
+    <div class="unit">
+      <h3>Equipamento · <code>PedidoDeValidacaoDeEquipamento</code></h3>
+      <p><code>ValidadorDeManutencao.validarEquipamento()</code> recebe os dados do equipamento e o ano atual informado pela API. Valida o tipo, o status e o horímetro. Quando informado, o ano de fabricação deve ficar entre 1950 e o ano atual mais um. Sem status, aplica <em>Ativo</em>. A API usa os campos normalizados ao criar ou editar o equipamento.</p>
+    </div>
+    <div class="unit">
+      <h3>Preventiva · <code>PedidoDeValidacaoDePreventiva</code></h3>
+      <p><code>ValidadorDeManutencao.validarPreventiva()</code> recebe descrição, data prevista e intervalo opcional. Confere se a data existe no calendário e aceita um intervalo de 1 a 3.650 dias. Uma data anterior à atual pode representar uma preventiva atrasada. A API usa os valores para gravar o planejamento.</p>
+    </div>
+    <div class="unit">
+      <h3>Intervenção realizada · <code>PedidoDeValidacaoDeIntervencao</code></h3>
+      <p><code>ValidadorDeManutencao.validarIntervencao()</code> recebe tipo, data realizada, descrição, responsável, horímetro, valor opcional e a data de referência. Aceita os tipos preventiva e corretiva e rejeita data futura. Arredonda o valor informado para duas casas e verifica a faixa aceita. A API grava a intervenção e pode registrar o custo associado quando há valor.</p>
+    </div>
+    <div class="unit">
+      <h3>Agenda · <code>PedidoDeAgendaDeManutencao</code></h3>
+      <p><code>AgendaDeManutencao.agenda()</code> recebe a lista de preventivas, a data de referência e a janela de aviso. Classifica as programadas como <em>atrasada</em> se a data prevista já passou, <em>próxima</em> de hoje até o limite do aviso e <em>futura</em> após esse limite. A <code>RespostaDeAgendaDeManutencao</code> traz a situação e a diferença em dias por item, além dos totais exibidos na agenda.</p>
+    </div>
+    <div class="unit">
+      <h3>Próxima data · <code>PedidoDeProximaPreventiva</code></h3>
+      <p><code>AgendaDeManutencao.proxima()</code> soma o intervalo à data em que a manutenção foi feita. Se a intervenção ocorreu em 30/04 e o intervalo é de 10 dias, a próxima data é 10/05. Sem intervalo, a <code>RespostaDeProximaPreventiva</code> contém data nula. <code>ManutencaoHandler</code> usa a resposta para programar a recorrência.</p>
+    </div>
+  </div>
+  <p class="source">Código de referência · <code>algoritmos/manutencao/</code>, <code>protocolo/mensagens/manutencao/</code>, <code>AlgoritmosDeManutencao.java</code> e <code>ManutencaoHandler.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>06 / 10</span></footer>
+</section>
+
+<section class="sheet" id="fluxos" aria-labelledby="t-fluxos">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-fluxos">Cadastro e estoque na prática</h2>
+  <p class="lead">Do formulário à persistência, com a passagem pelo TCP.</p>
+  <h3>Cadastro de conta · <code>POST /api/auth/register</code></h3>
+  <ol>
+    <li><code>AuthHandler.cadastrar()</code> verifica o limite de tentativas e lê o JSON como <code>Document</code>. <code>ClienteDeAlgoritmos.validarCadastro()</code> transforma os campos em <code>PedidoDeValidacaoDeCadastro</code>.</li>
+    <li>A supervisora recebe o pedido e <code>Atendente</code> chama <code>ValidadorDeConta</code>. A <code>RespostaDeValidacao</code> traz erros por campo ou valores normalizados. A API adapta os erros para HTTP 400 e os associa aos campos do formulário.</li>
+    <li>Com os dados válidos, a API gera o hash da senha, cria o usuário e a primeira propriedade no repositório e tenta enviar o e-mail de confirmação. Uma duplicidade na persistência gera HTTP 409. O cadastro bem-sucedido retorna HTTP 201.</li>
+  </ol>
+  <h3>Movimentação · <code>POST /api/insumos/{id}/movimentacoes</code></h3>
+  <ol>
+    <li><code>EstoqueHandler.movimentar()</code> consulta o insumo no escopo da propriedade e verifica vínculos, como a atividade associada a uma saída. Envia o saldo e custo atuais, o tipo e os dados da movimentação ao servidor TCP.</li>
+    <li><code>CalculadoraDeEstoque</code> soma uma entrada, subtrai uma saída ou substitui o saldo em um ajuste. Se houver preço na entrada, pondera o custo pelo estoque já existente e pela nova quantidade. Uma saída superior ao saldo produz <code>SALDO_INSUFICIENTE</code>, que o adaptador traduz em HTTP 409.</li>
+    <li>Uma resposta favorável permite prosseguir. O handler monta o documento e chama <code>estoque.movimentar()</code>. O repositório relê o saldo e recalcula com <code>CalculosEstoque</code> na operação de gravação. Saldo e histórico são gravados juntos: sob <code>synchronized</code> em memória ou em uma transação com <code>withTransaction()</code> no MongoDB. Isso permite validar novamente a disponibilidade se outra movimentação ocorreu no intervalo.</li>
+  </ol>
+  <div class="callout">
+    <h3>Exemplo de custo médio ponderado</h3>
+    <p>Com 10 unidades a R$ 4,00 e uma entrada de 5 a R$ 7,00, o novo saldo é 15. O custo médio fica em <strong>R$ 5,00</strong> por unidade, pois <code>(10 × 4 + 5 × 7) ÷ 15 = 5</code>.</p>
+  </div>
+  <p><strong>Conexão reutilizada.</strong> <code>ClienteDeAlgoritmos</code> mantém um <code>Cliente</code> compartilhado, com criação sob trava. O padrão da API é <code>127.0.0.1:3000</code> e 5 s de timeout de conexão e leitura. <code>Cliente.chamar()</code> é sincronizado, então a conexão atende uma chamada de cada vez. Em exceção, a API descarta o cliente e propaga a falha. Uma chamada posterior pode abrir outra conexão.</p>
+  <p class="source">Código de referência · <code>backend/api/src/handlers/{conta/AuthHandler,estoque/EstoqueHandler}.java</code>, <code>servicos/integracao/ClienteDeAlgoritmos.java</code> e <code>dados/estoque/</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>07 / 10</span></footer>
+</section>
+
+<section class="sheet" id="talhao" aria-labelledby="t-talhao">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-talhao">Um pedido de talhão, passo a passo</h2>
+  <p class="lead">O mesmo dado aparece como JSON no navegador, objeto Java no TCP e documento na persistência.</p>
+
+  <h3>1. O formulário envia os dados à API</h3>
+  <p><code>frontend/scripts/areas-cultivo.js</code> envia a criação para <code>POST /api/talhoes</code>. A tela remove espaços do nome e preenche o status padrão. O JSON abaixo representa uma chamada direta à mesma rota e permite observar essas regras no servidor.</p>
+  <pre><code>{"nome":"  Norte  ","cultura":"Soja","safra":"2026/27",
+ "hectares":12.5,"status":""}</code></pre>
+
+  <h3>2. A API transforma o JSON em um pedido Java</h3>
+  <p><code>TalhoesHandler.criar()</code> confere a sessão e a propriedade ativa. <code>ClienteDeAlgoritmos.validarTalhao()</code> extrai os campos do <code>Document</code>, converte a área para <code>Double</code> e transforma o status vazio em <code>null</code>. O equivalente em Java é:</p>
+  <pre><code>new PedidoDeValidacaoDeTalhao("  Norte  ", "Soja",
+    "2026/27", 12.5, null)</code></pre>
+  <p>O construtor de <code>Pedido</code> gera o identificador. <code>Cliente.chamar()</code> envia o objeto pelo <code>Parceiro</code>, e <code>Atendente</code> encaminha o tipo recebido a <code>ValidadorDeTalhao.validar()</code>.</p>
+
+  <h3>3. O servidor valida e devolve os campos normalizados</h3>
+  <p><code>Validacao.texto()</code> retira os espaços das pontas. <code>PeriodoSafra.valida()</code> confere se o sufixo corresponde ao ano seguinte. A área deve ser maior que zero e de até 1.000.000 ha. O status ausente assume <em>Ativo</em>. A resposta leva o id do pedido e estes valores:</p>
+  <pre><code>nome = "Norte"          nomeNormalizado = "norte"
+cultura = "Soja"        safra = "2026/27"
+hectares = 12.5         status = "Ativo"</code></pre>
+
+  <h3>4. A API decide se pode gravar</h3>
+  <p>A API confere se “Soja” está no catálogo da propriedade. O repositório MongoDB usa um índice único sobre <code>propriedadeId</code> e <code>nomeNormalizado</code>. Se “Norte” já existir nessa propriedade, a API retorna HTTP 409. Se gravar com sucesso, retorna HTTP 201 e oculta os campos internos <code>propriedadeId</code> e <code>nomeNormalizado</code>.</p>
+
+  <div class="callout"><p><strong>Como o campo inválido volta à tela.</strong> Se uma chamada direta enviar <code>hectares: 0</code>, o validador retorna uma <code>RespostaDeValidacao</code> com erro na chave <code>hectares</code>. O handler chama a validação remota novamente para recuperar os detalhes. A API responde HTTP 400 com <code>fields.hectares</code>, estrutura que a tela usa para destacar campos.</p></div>
+  <p class="source">Código de referência · <code>areas-cultivo.js</code>, <code>TalhoesHandler.java</code>, <code>ClienteDeAlgoritmos.java</code>, <code>ValidadorDeTalhao.java</code> e <code>RepositorioTalhoesMongo.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>08 / 10</span></footer>
+</section>
+
+<section class="sheet" id="anotacoes" aria-labelledby="t-anotacoes">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-anotacoes">Conceitos de Java e MongoDB</h2>
+  <p class="lead">As anotações de estudo aplicadas às classes do projeto.</p>
+  <div class="units">
+    <div class="unit">
+      <h3><code>Document</code>, BSON e <code>ObjectId</code></h3>
+      <p><code>org.bson.Document</code> representa dados como pares de chave e valor. O driver converte esses dados para BSON, formato binário com tipos próprios, como <code>ObjectId</code>. JSON é um formato textual. Em <code>RepositorioUsuariosMemoria.criar()</code>, dois <code>new ObjectId()</code> geram identificadores de 12 bytes, um para a propriedade e outro para o usuário. <code>toHexString()</code> dá a representação de 24 caracteres usada nas referências públicas.</p>
+    </div>
+    <div class="unit">
+      <h3><code>List</code> e <code>ArrayList</code></h3>
+      <p><code>List</code> define uma sequência com posições a partir de zero e aceita repetições. <code>ArrayList</code> implementa essa interface sobre um array redimensionável. Em <code>listarPropriedades()</code>, ela acumula os documentos encontrados. A lista preserva a ordem em que recebe os itens. Uma ordem de negócio depende de como a origem os percorre ou ordena.</p>
+    </div>
+    <div class="unit">
+      <h3><code>Map</code>, <code>LinkedHashMap</code> e a função passada a <code>computeIfAbsent</code></h3>
+      <p>Em <code>RepositorioCulturasMemoria</code>, o mapa externo é indexado por propriedade. O interno, pelo nome da cultura. A lambda <code>chave -&gt; new LinkedHashMap&lt;String, Document&gt;()</code> cria o mapa interno quando falta a entrada da propriedade. <code>LinkedHashMap</code> preserva a ordem de inserção. <code>trim().toLowerCase(Locale.ROOT)</code> faz “Soja” e “soja” usarem a mesma chave, com regras de caixa independentes do idioma configurado na máquina.</p>
+    </div>
+    <div class="unit">
+      <h3>Consultas com <code>Bson</code> e <code>Filters</code></h3>
+      <p><code>Bson</code> é a interface usada pelo driver para representar expressões de consulta. <code>Filters.eq</code> exige igualdade, <code>Filters.ne</code> exige desigualdade e <code>Filters.and</code> reúne condições. A busca de um talhão combina <code>_id</code> e <code>propriedadeId</code>. A listagem de insumos restringe a propriedade e exclui documentos com <code>excluido</code> igual a <code>true</code>.</p>
+    </div>
+    <div class="unit">
+      <h3><code>isEmpty()</code>, <code>isBlank()</code> e <code>BigDecimal.signum()</code></h3>
+      <p>Na <code>String</code>, <code>isEmpty()</code> verifica comprimento zero e <code>isBlank()</code> aceita também texto composto só de espaços em branco. O ajuste de estoque usa <code>isBlank()</code> para exigir uma justificativa real. Na safra, <code>signum()</code> devolve −1, 0 ou 1. <code>ConsolidadorDeSafra.centavos()</code> barra valores negativos antes da conversão. O consolidador soma os valores em centavos inteiros.</p>
+    </div>
+    <div class="unit">
+      <h3>Visão de leitura com <code>Collections.unmodifiableMap()</code></h3>
+      <p><code>RespostaDeValidacao</code> copia as entradas para mapas internos e expõe visões que bloqueiam <code>put</code>, <code>remove</code> e <code>clear</code>. A cópia é superficial: se um valor for uma lista mutável, a visão do mapa por si só ainda permite alterar essa lista. <code>isValido()</code> consulta se o mapa de erros está vazio.</p>
+    </div>
+  </div>
+  <p class="source">Código de referência · <code>backend/api/src/dados/</code>, <code>ConsolidadorDeSafra.java</code> e <code>RespostaDeValidacao.java</code></p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>09 / 10</span></footer>
+</section>
+
+<section class="sheet" id="revisao" aria-labelledby="t-revisao">
+  <header class="mast"><strong>AgroGestão</strong><span>Servidor de algoritmos</span></header>
+  <h2 id="t-revisao">Revisão e testes</h2>
+  <p class="lead">Perguntas para retomar os pontos centrais antes da apresentação.</p>
+  <div class="qa">
+    <h3>Por que existem vários usos de <code>synchronized</code>?</h3>
+    <p>Cada trava protege um recurso específico. <code>Cliente.chamar()</code> delimita uma conversa por vez na conexão da API. <code>Parceiro.receba()</code> coordena escritas no mesmo stream. <code>RepositorioUsuariosMemoria.criar()</code> protege, na mesma instância, a sequência de verificar duplicidade e gravar. Assim, dois cadastros simultâneos passam pela verificação em momentos diferentes.</p>
+  </div>
+  <div class="qa">
+    <h3>Que diferença há entre uma validação recusada e uma falha de comunicação?</h3>
+    <p>Na primeira, o servidor conclui o pedido e comunica o resultado, por exemplo, uma <code>RespostaDeValidacao</code> com erros por campo. Uma <code>RespostaDeErro</code> também é uma mensagem do protocolo e carrega um código técnico. Já timeout e perda de conexão fazem <code>Cliente.chamar()</code> lançar exceção. O status HTTP é decidido pela API conforme a operação.</p>
+  </div>
+  <div class="qa">
+    <h3>Como rastrear uma operação no código?</h3>
+    <p>Localize o handler HTTP, observe a classe <code>PedidoDe…</code> criada pelo adaptador e procure esse tipo em <code>Atendente.atender()</code>. Depois da regra em <code>algoritmos/</code>, siga a resposta de volta ao adaptador e ao handler para identificar o que será exibido ou persistido.</p>
+  </div>
+
+  <h3>Como a suíte verifica o servidor</h3>
+  <ul>
+    <li><strong>Unidade.</strong> Exercita validações e cálculos diretamente, como a média ponderada do estoque.</li>
+    <li><strong>Contrato.</strong> Verifica o despacho e o tipo de resposta esperado usando <code>Atendente</code>.</li>
+    <li><strong>Integração TCP.</strong> <code>ProtocoloTest</code> abre o servidor em loopback e porta livre e exercita a conversa com o cliente Java.</li>
+  </ul>
+  <pre><code>sh backend/serversocket/testar.sh</code></pre>
+  <p><strong>Resultado da verificação.</strong> A suíte do módulo foi executada em cópia isolada do código. Os 280 testes passaram.</p>
+  <h3>Fontes consultadas</h3>
+  <p>Anotações pessoais em <em>Anotações PI</em> e código-fonte do repositório <code>frontend_pi_iv</code>, revisão <code>a88e4b4</code>. A identificação acadêmica consta do <code>README.md</code> do projeto. Para localizar os componentes, consulte também <code>backend/ESTRUTURA.md</code> e <code>backend/serversocket/README.md</code>.</p>
+  <footer class="folio"><span>Projeto Integrador IV · AgroGestão</span><span>10 / 10</span></footer>
+</section>
+</main>
+</body>
+</html>

@@ -1,0 +1,84 @@
+Document é a classe org.bson.Document: um mapa ordenado de chave e valor, o mesmo formato de um objeto JSON. No RepositorioUsuarios, cada Document é um usuário ou uma fazenda, na memória ou numa coleção do MongoDB.
+
+List é a interface java.util.List: uma sequência ordenada em que cada item tem uma posição, começando em zero, e o mesmo valor pode aparecer mais de uma vez. Em listarPropriedades, o retorno List<Document> é uma lista de fazendas daquele usuário. A ordem é a da consulta, e quem chama percorre com for ou get(i) sem precisar saber se por baixo é um ArrayList na memória ou o resultado de um find no MongoDB.
+
+O synchronized no método criar faz com que apenas uma thread use este repositório por vez. O servidor atende cada conexão em uma thread separada, então dois cadastros podem chegar juntos. Sem essa trava, os dois veriam o e-mail como livre e os dois gravariam no HashMap. Com ela, um termina a conferência e a gravação antes de o outro começar.
+
+ObjectId é o identificador que o MongoDB usa no campo _id. new ObjectId() gera um valor novo de 12 bytes, único na prática, sem pedir um número sequencial ao banco. Nas linhas 32 e 33 nascem dois ids, um da fazenda e outro do usuário. O que a API e o front enxergam é o texto de 24 caracteres hexadecimais, obtido com toHexString().
+
+ArrayList é uma implementação de List que guarda os itens numa sequência contínua na memória, com posição 0, 1, 2 e assim por diante. Em listarPropriedades o método cria um ArrayList<Document> vazio e vai dando add em cada fazenda daquele usuário. Quem chama recebe uma lista ordenada e pode percorrê-la com for ou get(i), sem saber que por baixo os documentos estavam num HashMap.
+
+`Map` é a interface `java.util.Map`: uma tabela de chave e valor, em que cada chave aparece uma vez só. Em `RepositorioCulturasMemoria`, `porPropriedade` é um mapa cuja chave é o id da fazenda e o valor é outro mapa, esse com o nome normalizado da cultura apontando para o `Document`. Para achar a soja de uma fazenda, o código não percorre uma lista inteira: ele consulta `porPropriedade.get(propriedadeId)` e depois o mapa interno pelo nome.
+
+LinkedHashMap é um Map que, além de achar o valor pela chave, guarda a ordem em que as chaves foram inseridas. Um HashMap comum não promete essa ordem. Na linha 14, porPropriedade usa LinkedHashMap para que as fazendas e, dentro de cada uma, as culturas saiam na mesma sequência em que foram cadastradas. O tipo da variável continua sendo Map. Quem chama o repositório só vê a interface, e a ordem estável fica escondida nessa implementação.
+
+Locale.ROOT é o locale neutro do Java, sem regra de país nem de idioma. Na linha 18, toLowerCase(Locale.ROOT) põe o nome da cultura em minúsculas com a regra internacional: o "I" maiúsculo vira "i", e não "ı" como aconteceria no turco. Essa string vira a chave do mapa, então "Soja" e "soja" caem no mesmo registro, sem depender do idioma do computador de quem roda o servidor.
+
+A seta -> marca uma função anônima, uma lambda. Em chave -> new LinkedHashMap<>(), o Java recebe chave (o id da fazenda) e devolve um mapa novo. O computeIfAbsent só chama essa função quando a fazenda ainda não está em porPropriedade. Se a chave já existir, ele devolve o mapa que já estava lá e a seta não roda.
+
+isEmpty() só verifica se o tamanho é zero: "" é vazio, mas " " não é. isBlank() trata como vazio qualquer texto que só tenha espaço, tab ou quebra de linha, então "" e " " caem no mesmo caso.
+Para o nome de uma cultura, isBlank() é a escolha certa, porque um nome só com espaços não deve ser aceito. isEmpty() é uma comparação de tamanho, O(1). isBlank() percorre os caracteres até achar um que não seja espaço. Num nome curto essa diferença não aparece.
+
+BSON é o formato binário em que o MongoDB guarda e consulta documentos. O JSON é a versão em texto desse mesmo formato. A interface org.bson.conversions.Bson representa um pedaço dessa consulta. Na linha 40, filtro devolve um Bson montado com Filters.and: o _id do talhão e o propriedadeId da fazenda precisam bater juntos. O find do Mongo recebe esse objeto e o traduz para a busca no banco. O Document que você já viu também é um Bson, porque um documento é um caso particular dessa interface.
+
+Filters é a fábrica do driver do MongoDB que monta as condições de uma busca. Cada método devolve um Bson, o mesmo tipo da consulta que o find recebe. Filters.eq("propriedadeId", id) significa "o campo tem de ser exatamente este valor". Filters.ne("excluido", true) significa "o campo não pode ser true". Filters.and(...) junta as duas: na linha 58, a listagem só traz insumos daquela fazenda que não foram excluídos.
+
+signum devolve o sinal do número, em um inteiro:
+
+-1 quando o valor é negativo
+0 quando é zero
+1 quando é positivo
+Na linha 46, valor.signum() < 0 recusa custo negativo antes de converter o valor para centavos. Zero passa. Um valor como -0,01 também é barrado, porque o sinal dele é -1.
+
+`ObjectInputFilter` é a trava do Java na desserialização. Quando o socket lê um objeto com `ObjectInputStream.readObject()`, o JDK pergunta a esse filtro, classe a classe: “posso materializar isto?”. Sem filtro, qualquer classe no classpath poderia ser montada a partir dos bytes da rede. Com o `FiltroDeClasses`, só entra o que a conversa do AgroGestão realmente usa.
+
+A cada pedaço do objeto o JDK chama o filtro e espera um destes três status:
+
+**ALLOWED** — esta classe pode ser criada. No arquivo, isso vale para:
+- classes cujo nome começa com `protocolo.` (pedidos, respostas, comunicados)
+- a lista fixa do JDK (`String`, `ArrayList`, `BigDecimal`, etc.)
+- arrays em si (o tipo do array); o conteúdo de cada célula é julgado depois
+
+**REJECTED** — a leitura para na hora. O `readObject` lança `InvalidClassException`. No socket isso vira `COMUNICADO_PROIBIDO` e a conexão fecha. No filtro, rejeita:
+- array ou lista com mais de 100.000 elementos
+- profundidade maior que 20 (objeto dentro de objeto demais)
+- qualquer classe que não seja `protocolo.*` nem esteja em `DO_JDK` (por exemplo `ProcessBuilder`, `List.of` interno, etc.)
+
+**UNDECIDED** — “ainda não decido por esta chamada”. O filtro devolve isso quando `serialClass()` é `null`: a checagem é só de tamanho/profundidade, ainda sem o nome da classe. Como aqui não há um segundo filtro em cadeia, o JDK trata isso como “seguir olhando”; a decisão real de permissão ou recusa vem nas chamadas seguintes, quando a classe aparece.
+
+Em uma frase: **ALLOWED** deixa passar, **REJECTED** corta a conexão nessa classe, **UNDECIDED** adia a decisão até o JDK trazer a classe de fato.
+
+`setTcpNoDelay(true)` desliga o algoritmo de Nagle no socket TCP.
+
+Por padrão o TCP junta pedaços pequenos antes de mandar, para não encher a rede de pacotes minúsculos. Isso ajuda em fluxo contínuo (arquivo, vídeo). No protocolo do socket o padrão atrapalha: a resposta é um objeto pequeno e a API fica esperando até o Nagle “juntar” com mais bytes ou até o timeout interno.
+
+Com `true`, cada `flush`/`writeObject` tenta sair na hora. O comentário do `Parceiro` resume o motivo: uma mensagem pequena por vez; sem isso a API poderia esperar à toa a resposta do servidor.
+
+Resumo: `false` (padrão) = juntar bytes; `true` = mandar na hora. Aqui o segundo caso é o certo, porque a conversa é pedido → resposta, não um fluxo grande contínuo.
+
+O `flush` força o que ainda está no buffer a sair de fato no socket.
+
+Streams como `ObjectOutputStream` não mandam cada byte na hora: acumulam e só escrevem quando o buffer enche ou quando alguém chama `flush`/`close`. No construtor do `Parceiro` isso importa por um motivo específico:
+
+```36:38:backend/serversocket/src/protocolo/Parceiro.java
+        // o cabecalho do ObjectOutputStream so sai no flush; o ObjectInputStream do outro lado le isso primeiro
+        this.transmissor = new ObjectOutputStream (conexao.getOutputStream ());
+        this.transmissor.flush ();
+```
+
+Ao criar um `ObjectOutputStream`, o Java grava um cabeçalho de protocolo (assinatura da serialização). Esse cabeçalho fica no buffer até o `flush`. Do outro lado, o `ObjectInputStream` **começa** a conversa lendo exatamente esse cabeçalho. Sem o `flush`, os dois lados podem ficar travados: um esperando o cabeçalho, o outro ainda com ele parado no buffer.
+
+Depois, em cada `receba` (envio), o código também faz `flush` após o `writeObject`, para a mensagem pequena não ficar esperando no buffer — o mesmo espírito do `TcpNoDelay`.
+
+Resumo: `write` coloca no buffer; `flush` empurra para a rede. Aqui o primeiro `flush` é o cumprimento do stream; os seguintes entregam cada comunicado na hora.
+
+`Collections.unmodifiableMap` devolve uma **visão só de leitura** do mapa. Não é uma cópia nova dos dados: quem lê ainda vê o conteúdo de `this.erros` / `this.normalizados`, mas qualquer `put`, `remove` ou `clear` nessa visão lança `UnsupportedOperationException`.
+
+No `RespostaDeValidacao` o motivo é proteger o contrato da resposta:
+
+1. No construtor o mapa é **copiado** para um `LinkedHashMap` interno — a resposta não depende mais do mapa que o validador tinha na mão.
+2. No getter, `unmodifiableMap` impede que a API (ou um teste) altere os erros/normalizados **depois** que a resposta já foi montada.
+
+Sem isso, alguém poderia fazer `resposta.getErros().clear()` e a resposta “válida” mudaria por baixo dos panos, porque o getter devolveria o mapa mutável de dentro do objeto.
+
+Resumo: a cópia no construtor isola a origem; o `unmodifiableMap` no getter trava alteração externa. A resposta fica imutável depois de criada.
